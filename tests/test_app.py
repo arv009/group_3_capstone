@@ -8,7 +8,8 @@ from streamlit.testing.v1 import AppTest
 APP = Path(__file__).resolve().parents[1] / "app"
 sys.path.insert(0, str(APP))          # pages import the shared `lib` module from app/
 
-PAGES = ["Home.py", "pages/1_Portfolio_Dashboard.py", "pages/2_Applicant_Review.py", "pages/3_Model_Card.py", "pages/4_AI_Analyst.py"]
+# Home.py is the router: it runs views/0_Home.py, whose page links only work inside the navigation
+PAGES = ["Home.py", "views/1_Portfolio_Dashboard.py", "views/2_Applicant_Review.py", "views/3_Model_Card.py", "views/4_AI_Analyst.py"]
 
 
 @pytest.mark.parametrize("page", PAGES)
@@ -18,7 +19,7 @@ def test_page_runs(page):
 
 
 def test_dashboard_cutoff_slider_changes_kpis():
-    at = AppTest.from_file(str(APP / "pages/1_Portfolio_Dashboard.py"), default_timeout=180).run()
+    at = AppTest.from_file(str(APP / "views/1_Portfolio_Dashboard.py"), default_timeout=180).run()
     before = at.metric[0].value
     at.sidebar.slider[0].set_value(0.30).run()
     assert not at.exception
@@ -27,7 +28,7 @@ def test_dashboard_cutoff_slider_changes_kpis():
 
 @pytest.mark.parametrize("group", ["Under review", "Decline", "Approve"])
 def test_applicant_review_shows_cached_letter(group):
-    at = AppTest.from_file(str(APP / "pages/2_Applicant_Review.py"), default_timeout=180).run()
+    at = AppTest.from_file(str(APP / "views/2_Applicant_Review.py"), default_timeout=180).run()
     at.sidebar.radio[0].set_value(group).run()
     assert not at.exception
     assert any("Subject:" in m.value for m in at.markdown), "cached letter not shown"
@@ -37,7 +38,7 @@ def test_applicant_review_shows_cached_letter(group):
 
 
 def test_model_card_shows_fairness_audit_and_decision():
-    at = AppTest.from_file(str(APP / "pages/3_Model_Card.py"), default_timeout=180).run()
+    at = AppTest.from_file(str(APP / "views/3_Model_Card.py"), default_timeout=180).run()
     assert not at.exception
     assert len(at.tabs) == 3                                         # gender, age band, credit file
     assert any("Decision: we ship the model with all features" in s.value for s in at.success)
@@ -48,7 +49,7 @@ def test_model_card_shows_fairness_audit_and_decision():
 
 
 def test_dashboard_personas_tab():
-    at = AppTest.from_file(str(APP / "pages/1_Portfolio_Dashboard.py"), default_timeout=180).run()
+    at = AppTest.from_file(str(APP / "views/1_Portfolio_Dashboard.py"), default_timeout=180).run()
     assert not at.exception
     assert [t.label for t in at.tabs] == ["Overview", "Personas"]
     assert any(m.label == "Have a path to approval" for m in at.metric)
@@ -56,13 +57,13 @@ def test_dashboard_personas_tab():
 
 
 def test_ai_analyst_page_without_questions():
-    at = AppTest.from_file(str(APP / "pages/4_AI_Analyst.py"), default_timeout=180).run()
+    at = AppTest.from_file(str(APP / "views/4_AI_Analyst.py"), default_timeout=180).run()
     assert not at.exception
     assert any(m.label == "Questions left" and m.value == "10 of 10" for m in at.sidebar.metric)
 
 
 def test_ai_analyst_session_limit():
-    at = AppTest.from_file(str(APP / "pages/4_AI_Analyst.py"), default_timeout=180)
+    at = AppTest.from_file(str(APP / "views/4_AI_Analyst.py"), default_timeout=180)
     at.session_state["analyst_asked"] = 10
     at.run()
     assert not at.exception
@@ -74,7 +75,7 @@ def test_ai_analyst_session_limit():
 
 @pytest.mark.parametrize("off_topic,locked", [(1, False), (2, False), (3, True)])
 def test_ai_analyst_off_topic_limit(off_topic, locked):
-    at = AppTest.from_file(str(APP / "pages/4_AI_Analyst.py"), default_timeout=180)
+    at = AppTest.from_file(str(APP / "views/4_AI_Analyst.py"), default_timeout=180)
     at.session_state["analyst_off_topic"] = off_topic
     at.run()
     assert not at.exception
@@ -85,3 +86,44 @@ def test_ai_analyst_off_topic_limit(off_topic, locked):
         assert any("chat is closed" in e.value for e in at.error)
     else:
         assert any(f"Off-topic message {off_topic} of 2" in w.value for w in at.warning)
+
+
+# ---------------------------------------------------------------- officer and manager views
+@pytest.mark.parametrize("manager,links", [
+    (False, ["Applicant Review", "AI Analyst"]),
+    (True, ["Portfolio Dashboard", "Applicant Review", "Model Card", "AI Analyst"]),
+])
+def test_home_links_follow_the_view(manager, links):
+    at = AppTest.from_file(str(APP / "Home.py"), default_timeout=180)
+    at.session_state["manager"] = manager
+    at.run()
+    assert not at.exception
+    assert [el.proto.label for el in at.get("page_link")] == links
+
+
+def test_officer_cannot_open_manager_pages():
+    at = AppTest.from_file(str(APP / "Home.py"), default_timeout=180).run()       # default view: loan officer
+    assert at.toggle(key="manager").value is False
+    at.switch_page("views/3_Model_Card.py").run()
+    assert not any("Fairness audit" in s.value for s in at.subheader), "officer reached the Model Card"
+
+
+def test_night_mode_swaps_the_logo_and_adds_night_styles():
+    at = AppTest.from_file(str(APP / "Home.py"), default_timeout=180).run()
+    at.toggle(key="night").set_value(True).run()
+    assert not at.exception
+    assert any("color-scheme: dark" in m.value for m in at.markdown), "night style sheet not added"
+
+
+@pytest.mark.parametrize("page", ["views/2_Applicant_Review.py", "views/4_AI_Analyst.py"])
+@pytest.mark.parametrize("manager", [False, True])
+def test_ai_cost_is_shown_to_managers_only(page, manager):
+    at = AppTest.from_file(str(APP / page), default_timeout=180)
+    at.session_state["manager"] = manager
+    at.run()
+    assert not at.exception
+    captions = " ".join(c.value for c in [*at.caption, *at.sidebar.caption])
+    if page.endswith("AI_Analyst.py"):
+        assert ("Spent this session" in captions) == manager
+    else:
+        assert ("$" in captions) == manager, "letter or audit cost shown to the wrong view"

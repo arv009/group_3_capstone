@@ -98,7 +98,8 @@ src/secondlook/    reusable Python package: data.py (load from zip), cleaning.py
                    personas.py (K-Means personas), agent.py (AI Analyst tools + loop),
                    analyst_db.py (builds analyst.db), analyst_eval.py (10 test questions),
                    demo_bundle.py
-app/               Streamlit app (Home.py + pages/), demo_data/ bundle, requirements.txt
+app/               Streamlit app: Home.py (router for the two views), views/ (the pages), lib.py, static/ (logo),
+                   demo_data/ bundle, requirements.txt
 tests/             pytest tests (letter guardrails, letter audit, fairness, personas, AI Analyst, formatting, path to approval, app smoke tests)
 models/            trained model files (not committed)
 reports/figures/   charts used in the README and pitch
@@ -129,6 +130,11 @@ pip install -r app/requirements.txt
 streamlit run app/Home.py
 ```
 
+Two toggles sit at the top right of every page:
+
+- **Manager view.** Off (the default) is the **loan officer** view: Home, Applicant Review and the AI Analyst. On adds the Portfolio Dashboard and the Model Card (the data behind the model, its sources and the fairness audit) and shows what the AI costs: tokens and dollars per letter, audit and AI Analyst answer. The split is for data compliance: officers get the answers they need without the underlying data and usage figures. Pages outside a view can't be opened by URL either. It's a demo switch, not a login: anyone can turn it on.
+- **Night mode** (lightbulb). A dark navy version of the brand, with a lightened logo. Streamlit can't switch its own theme from code, so night mode is an extra style sheet in `app/lib.py`; it resets on a browser refresh.
+
 | Page | What it shows |
 |---|---|
 | **Home** | Problem, headline results, how SecondLook works |
@@ -156,7 +162,7 @@ To rebuild the bundle after retraining (needs the full pipeline): `cd src && pyt
 pytest tests/
 ```
 
-102 tests: letter guardrail rules (19), letter audit (10, replaying saved Claude answers for one real and four deliberately broken letters), AI Analyst (24: SQL safety, the agent loop with a scripted client, off-topic handling, follow-up sources, and the ten test questions, scope probes and a follow-up conversation graded from recorded runs), value formatting (17), path to approval (6), fairness metrics (5), personas (5) and app smoke tests that run every page, the cutoff slider, the cached letters and their audits, the fairness audit, the Personas tab and the AI Analyst's question and off-topic limits (16). No API calls.
+110 tests: letter guardrail rules (19), letter audit (10, replaying saved Claude answers for one real and four deliberately broken letters), AI Analyst (24: SQL safety, the agent loop with a scripted client, off-topic handling, follow-up sources, and the ten test questions, scope probes and a follow-up conversation graded from recorded runs), value formatting (17), path to approval (6), fairness metrics (5), personas (5) and app smoke tests that run every page, the cutoff slider, the cached letters and their audits, the fairness audit, the Personas tab, the AI Analyst's question and off-topic limits, which pages each view can open, that AI costs show in the manager view only, and night mode (24). No API calls.
 
 ## Limitations
 

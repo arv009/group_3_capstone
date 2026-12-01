@@ -1,5 +1,7 @@
 [theme]
-# SecondLook brand (web UI guide): Deep Navy, Fintech Teal, status colours, Montserrat headings, Inter body
+# SecondLook brand (web UI guide): Deep Navy, Fintech Teal, status colours, Montserrat headings, Inter body.
+# One light theme. Night mode is the app's own toggle (top right): app/lib.py adds a night style sheet,
+# because Streamlit can't switch its theme from code.
 base = "light"
 primaryColor = "#21A6B8"
 backgroundColor = "#FFFFFF"
@@ -9,18 +11,18 @@ linkColor = "#1A8A99"
 borderColor = "#E2E8F0"
 dataframeBorderColor = "#E2E8F0"
 dataframeHeaderBackgroundColor = "#F4F7F9"
-showWidgetBorder = true
-baseRadius = "8px"
-buttonRadius = "8px"
 greenColor = "#10B981"
 orangeColor = "#F59E0B"
 redColor = "#EF4444"
 blueColor = "#21A6B8"
+chartCategoricalColors = ["#0A2E52", "#21A6B8", "#F59E0B", "#94A3B8", "#3B82C4", "#10B981", "#EF4444"]
+showWidgetBorder = true
+baseRadius = "8px"
+buttonRadius = "8px"
 font = "Inter, \"Segoe UI\", system-ui, sans-serif"
 headingFont = "Montserrat, Inter, \"Segoe UI\", sans-serif"
 headingFontWeights = [700, 700, 600, 600, 600, 600]
 headingFontSizes = ["2.5rem", "2rem", "1.5rem", "1.25rem", "1rem", "0.875rem"]
-chartCategoricalColors = ["#0A2E52", "#21A6B8", "#F59E0B", "#94A3B8", "#3B82C4", "#10B981", "#EF4444"]
 
 # Google Fonts (latin, variable weight). Declared as font faces so the fallback list above is kept.
 [[theme.fontFaces]]

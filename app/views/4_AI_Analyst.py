@@ -3,11 +3,11 @@ import json
 
 import streamlit as st
 
-from lib import STATIC, api_key_available, footer, load_applicants, load_model, page_setup
+from lib import api_key_available, is_manager, logo, footer, load_applicants, load_model, page_setup
 from secondlook import agent as A
 
 page_setup("AI Analyst")
-AVATAR = {"assistant": str(STATIC / "logo_icon.png"), "user": ":material/person:"}
+AVATAR = {"assistant": logo("icon"), "user": ":material/person:"}
 
 MAX_QUESTIONS = 10                 # per session, to protect the public API key
 MAX_OFF_TOPIC = 2                  # unrelated messages allowed (with a warning); the next one closes the chat
@@ -26,12 +26,16 @@ def toolbox() -> A.Toolbox:
     return A.Toolbox(booster, meta, explainer, load_applicants())
 
 
+def cost(r: dict) -> str:
+    return f" · ${r['cost_usd']:.4f}" if is_manager() else ""
+
+
 def show_work(r: dict):
     if r.get("off_topic"):
-        st.caption(f"Off-topic message ({r['off_topic'].replace('_', ' ')}), not answered · ${r['cost_usd']:.4f}")
+        st.caption(f"Off-topic message ({r['off_topic'].replace('_', ' ')}), not answered" + cost(r))
         return
     n = len(r["steps"])
-    with st.expander(f"How this was answered: {n} tool call{'s' if n != 1 else ''} · ${r['cost_usd']:.4f}"):
+    with st.expander(f"How this was answered: {n} tool call{'s' if n != 1 else ''}" + cost(r)):
         for i, s in enumerate(r["steps"], 1):
             flag = " :red[error, sent back to Claude]" if s["is_error"] else ""
             st.markdown(f"**{i}. `{s['tool']}`**{flag}")
@@ -41,14 +45,14 @@ def show_work(r: dict):
                 st.code(json.dumps(s["input"]), language="json")
             out = s["result"]
             st.code(out if len(out) <= 1500 else out[:1500] + "\n... (cut for display)", language="text")
-        st.caption(f"{r['model']} · {r['api_calls']} API call{'s' if r['api_calls'] != 1 else ''} · "
-                   f"{r['input_tokens']:,} input + {r['output_tokens']:,} output tokens · ${r['cost_usd']:.4f} · {r['seconds']}s")
+        usage = f" · {r['input_tokens']:,} input + {r['output_tokens']:,} output tokens" + cost(r) if is_manager() else ""
+        st.caption(f"{r['model']} · {r['api_calls']} API call{'s' if r['api_calls'] != 1 else ''}{usage} · {r['seconds']}s")
 
 
 st.title("AI Analyst")
 st.caption("Ask a question about the test portfolio, the borrower personas or the fairness audit. Claude writes SQL on a "
            "read-only copy of the data and calls SecondLook's own tools (SHAP reasons, path to approval, fairness audit). "
-           "Every answer shows the exact queries and tool calls behind it, and what it cost.")
+           "Every answer shows the exact queries and tool calls behind it" + (", and what it cost." if is_manager() else "."))
 
 chat = st.session_state.setdefault("analyst_chat", [])
 asked = st.session_state.setdefault("analyst_asked", 0)
@@ -60,8 +64,9 @@ with st.sidebar:
     st.header("Session")
     st.metric("Questions left", f"{MAX_QUESTIONS - asked} of {MAX_QUESTIONS}")
     st.caption(f"Off-topic messages: {min(off_topic, MAX_OFF_TOPIC + 1)} (limit {MAX_OFF_TOPIC})")
-    spent = sum(m["result"]["cost_usd"] for m in chat if m.get("result"))
-    st.caption(f"Spent this session: ${spent:.4f}. Each question costs about a tenth of a cent on Claude Haiku 5.5.")
+    if is_manager():
+        spent = sum(m["result"]["cost_usd"] for m in chat if m.get("result"))
+        st.caption(f"Spent this session: ${spent:.4f}. Each question costs about a tenth of a cent on Claude Haiku 5.5.")
     if st.button("Clear conversation", disabled=not chat):
         st.session_state["analyst_chat"] = []
         st.rerun()

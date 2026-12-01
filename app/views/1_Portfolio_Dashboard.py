@@ -5,7 +5,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from lib import BRAND, CATEGORICAL, PE, M, approvals_at_rate, footer, load_model, load_personas, load_portfolio, page_setup
+from lib import BRAND, CATEGORICAL, LINE, PE, M, approvals_at_rate, footer, load_model, load_personas, load_portfolio, page_setup
 
 page_setup("Portfolio Dashboard")
 
@@ -59,7 +59,7 @@ with tab_overview:
         fig = px.histogram(plot, x="PD", color="Outcome", nbins=60, barmode="stack",
                            color_discrete_map={"Repaid": BRAND["teal"], "Defaulted": BRAND["red"]})
         fig.add_vrect(x0=cutoff, x1=cutoff + 0.05, fillcolor=BRAND["amber"], opacity=0.18, line_width=0)
-        fig.add_vline(x=cutoff, line_dash="dash", line_color=BRAND["navy"], annotation_text=f"cutoff {cutoff:.2f}", annotation_position="top right")
+        fig.add_vline(x=cutoff, line_dash="dash", line_color=LINE, annotation_text=f"cutoff {cutoff:.2f}", annotation_position="top right")
         fig.update_layout(xaxis_title="Predicted probability of default (capped at 0.6)", yaxis_title="Applicants", height=380, margin=dict(t=30))
         st.plotly_chart(fig, use_container_width=True)
         st.caption("Shaded band = under review (just above the cutoff). Most applicants have low predicted risk. Defaulters (red) cluster at higher PD, but plenty of repayers sit above the cutoff too.")
@@ -68,7 +68,7 @@ with tab_overview:
         fig = go.Figure()
         fig.add_trace(go.Scatter(x=curve["cutoff"], y=curve["profit"] / 1e9, name="SecondLook model", line=dict(color=BRAND["teal"], width=3)))
         fig.add_hline(y=profit_all / 1e9, line_dash="dot", line_color=BRAND["slate_light"], annotation_text="approve everyone", annotation_position="bottom right")
-        fig.add_vline(x=cutoff, line_dash="dash", line_color=BRAND["navy"])
+        fig.add_vline(x=cutoff, line_dash="dash", line_color=LINE)
         fig.update_layout(xaxis_title="PD cutoff", yaxis_title="Profit on test set (billions)", height=380, margin=dict(t=30), showlegend=False)
         st.plotly_chart(fig, use_container_width=True)
         st.caption("Profit peaks where the value of extra good loans is balanced by the cost of extra defaults.")
@@ -80,7 +80,7 @@ with tab_overview:
         dec = pd.qcut(pd_hat, 10, labels=[f"D{i}" for i in range(1, 11)])
         calib = pd.DataFrame({"Predicted": pd_hat, "Actual": y}).groupby(dec, observed=True).mean().mul(100).reset_index(names="Decile")
         fig = px.bar(calib.melt(id_vars="Decile", var_name="Series", value_name="Default rate (%)"), x="Decile", y="Default rate (%)",
-                     color="Series", barmode="group", color_discrete_map={"Predicted": BRAND["teal"], "Actual": BRAND["navy"]})
+                     color="Series", barmode="group", color_discrete_map={"Predicted": BRAND["teal"], "Actual": BRAND["blue"]})
         fig.update_layout(height=360, margin=dict(t=30), xaxis_title="Risk decile (D1 = safest 10%)", legend_title_text="")
         st.plotly_chart(fig, use_container_width=True)
         st.caption("Predicted and actual default rates match in every decile: the probabilities are honest, not just well-ranked.")
